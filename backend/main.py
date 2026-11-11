@@ -164,7 +164,7 @@ app = FastAPI(title="Simple Banking Backend API", version="1.0.0")
 # Add this right after app = FastAPI(...) in your Python code:
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:4200"],
+    allow_origins=["http://localhost:8080", "http://localhost:4200"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
