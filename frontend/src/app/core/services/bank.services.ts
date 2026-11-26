@@ -11,7 +11,7 @@ import {
 })
 export class BankService {
   // Ensure your FastAPI app is running on this URL
-  private apiUrl = private apiUrl = '/api';
+  private apiUrl = '/api';
 
   constructor(private http: HttpClient) {}
 
