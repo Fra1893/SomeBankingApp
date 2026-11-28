@@ -2,4 +2,3 @@
 __pycache__
 /.env
 /backend/bank.db
-backend\bank.db
