@@ -59,6 +59,27 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"cash": "130.75", "cards": "50.75"})
 
+    def test_profile_only_returns_own_accounts_and_masked_cards(self):
+        response = self.client.get("/users/me")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {
+            "ibans": ["ALICE1", "ALICE2"],
+            "cards": [{"id": 1, "last_four": "0001", "is_active": "ACTIVE"}],
+        })
+
+    def test_payment_by_id_requires_an_owned_card(self):
+        payload = {
+            "cvv": "123", "expiry_month": 12, "expiry_year": 2030,
+            "merchant_name": "Shop", "amount": "5.00",
+        }
+        response = self.client.post("/cards/2/pay", json=payload)
+        self.assertEqual(response.status_code, 404)
+        response = self.client.post("/cards/1/pay", json=payload)
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.client.get("/balances/me").json(), {"cash": "130.75", "cards": "45.75"})
+        self.claims = {"email": "alice@example.com", "email_verified": False}
+        self.assertEqual(self.client.post("/cards/1/pay", json=payload).status_code, 403)
+
     def test_unverified_missing_and_ambiguous_email_are_rejected(self):
         for claims, expected in [
             ({"email": "alice@example.com", "email_verified": False}, 403),
@@ -68,6 +89,7 @@ class DashboardTests(unittest.TestCase):
             with self.subTest(claims=claims):
                 self.claims = claims
                 self.assertEqual(self.client.get("/balances/me").status_code, expected)
+                self.assertEqual(self.client.get("/users/me").status_code, expected)
         with self.sessions() as db:
             db.add(User(full_name="Duplicate", email="ALICE@example.com"))
             db.commit()

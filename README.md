@@ -91,6 +91,12 @@ emails are reported instead of showing another customer's balance. Matching
 emails is case-insensitive; resolve any pre-existing duplicate customer emails
 before using the chart.
 
+On the dashboard, the transfer's source IBAN is filled automatically when the
+customer has one account; customers with multiple accounts select one from the
+list. Card payments use a dropdown of the customer's cards (shown by their last
+four digits); blocked cards cannot be selected. Both features require the same
+verified-email match as the balance chart.
+
 The chart is personalized, but it is **not access control**: as with the rest
 of this demo, all authenticated users can list and operate on shared banking
 data, and the dashboard's audit log shows shared transactions.

@@ -46,12 +46,14 @@ class AuthenticationTests(unittest.TestCase):
         for method, path in [
             ("POST", "/users/"),
             ("GET", "/users/"),
+            ("GET", "/users/me"),
             ("GET", "/balances/me"),
             ("GET", "/accounts/example"),
             ("POST", "/transfers/iban"),
             ("POST", "/cards/issue"),
             ("POST", "/cards/recharge"),
             ("POST", "/cards/pay"),
+            ("POST", "/cards/1/pay"),
             ("GET", "/transactions/audit"),
         ]:
             with self.subTest(path=path):

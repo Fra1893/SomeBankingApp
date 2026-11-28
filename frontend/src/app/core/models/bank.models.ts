@@ -21,6 +21,11 @@ export interface BalanceSummary {
   cards: string;
 }
 
+export interface CustomerProfile {
+  ibans: string[];
+  cards: { id: number; last_four: string; is_active: string }[];
+}
+
 export interface IBANTransfer {
   sender_iban: string;
   receiver_iban: string;
@@ -55,6 +60,8 @@ export interface CardPayment {
   merchant_name: string;
   amount: number;
 }
+
+export type OwnCardPayment = Omit<CardPayment, 'card_number'>;
 
 export interface TransactionLog {
   id: number;

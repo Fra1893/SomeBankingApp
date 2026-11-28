@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { BalanceSummary, TransactionLog } from './core/models/bank.models';
+import { BalanceSummary, CustomerProfile, TransactionLog } from './core/models/bank.models';
 import { BankService } from './core/services/bank.services';
 import { errorMessage } from './core/error-message';
 
@@ -16,6 +16,9 @@ export class DashboardComponent implements OnInit {
   balances: BalanceSummary | null = null;
   balanceLoading = true;
   balanceError = '';
+  profile: CustomerProfile | null = null;
+  profileLoading = true;
+  profileError = '';
   logs: TransactionLog[] = [];
   logsLoading = true;
   logsError = '';
@@ -33,7 +36,7 @@ export class DashboardComponent implements OnInit {
     amount: [0, [Validators.required, Validators.min(0.01)]],
   });
   paymentForm = this.fb.nonNullable.group({
-    card_number: ['', Validators.required],
+    card_id: ['', Validators.required],
     cvv: ['', Validators.required],
     expiry_month: [0, [Validators.required, Validators.min(1), Validators.max(12)]],
     expiry_year: [0, [Validators.required, Validators.min(1)]],
@@ -54,6 +57,29 @@ export class DashboardComponent implements OnInit {
   }
 
   refresh() {
+    this.profileLoading = true;
+    this.profileError = '';
+    this.bank.getMyProfile().subscribe({
+      next: (profile) => {
+        this.profile = profile;
+        const selected = this.transferForm.controls.sender_iban.value;
+        if (!profile.ibans.includes(selected)) {
+          this.transferForm.controls.sender_iban.setValue(profile.ibans.length === 1 ? profile.ibans[0] : '');
+        }
+        const cardId = Number(this.paymentForm.controls.card_id.value);
+        if (!profile.cards.some((card) => card.id === cardId && card.is_active === 'ACTIVE')) {
+          this.paymentForm.controls.card_id.setValue('');
+        }
+        this.profileLoading = false;
+      },
+      error: (error: unknown) => {
+        this.profile = null;
+        this.transferForm.controls.sender_iban.setValue('');
+        this.paymentForm.controls.card_id.setValue('');
+        this.profileError = errorMessage(error);
+        this.profileLoading = false;
+      },
+    });
     this.balanceLoading = true;
     this.balanceError = '';
     this.bank.getMyBalances().subscribe({
@@ -84,9 +110,13 @@ export class DashboardComponent implements OnInit {
   }
 
   transferIban() {
-    if (this.transferForm.invalid) return;
+    if (this.transferForm.invalid || this.profileLoading || !this.profile?.ibans.includes(this.transferForm.controls.sender_iban.value)) return;
     this.bank.transferIban(this.transferForm.getRawValue()).subscribe({
-      next: () => { this.transferForm.reset(); this.success('Transfer completed successfully.'); },
+      next: () => {
+        const sender = this.transferForm.controls.sender_iban.value;
+        this.transferForm.reset({ sender_iban: sender });
+        this.success('Transfer completed successfully.');
+      },
       error: (error: unknown) => this.fail(error),
     });
   }
@@ -100,8 +130,11 @@ export class DashboardComponent implements OnInit {
   }
 
   makePayment() {
-    if (this.paymentForm.invalid) return;
-    this.bank.payWithCard(this.paymentForm.getRawValue()).subscribe({
+    if (this.paymentForm.invalid || this.profileLoading) return;
+    const { card_id, ...payment } = this.paymentForm.getRawValue();
+    const cardId = Number(card_id);
+    if (!this.profile?.cards.some((card) => card.id === cardId && card.is_active === 'ACTIVE')) return;
+    this.bank.payWithOwnCard(cardId, payment).subscribe({
       next: () => { this.paymentForm.reset(); this.success('Payment approved.'); },
       error: (error: unknown) => this.fail(error),
     });

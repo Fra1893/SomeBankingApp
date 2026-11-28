@@ -60,9 +60,10 @@ This is the foundational step that creates a customer and their bank account.
 
 ### 2. IBAN transfer
 
-The transfer form requires:
+The transfer form uses the signed-in customer's account: its IBAN is read-only
+when there is one account, or selectable when there are multiple accounts. It
+also requires:
 
-- `sender_iban`
 - `receiver_iban`
 - `amount`
 - optional `description`
@@ -116,9 +117,9 @@ The logic behind this action is that a customer funds a card using money already
 
 ### 5. Card payment
 
-For a payment, the form collects:
+For a payment, the form lets the customer select one of their active cards
+(displayed by its last four digits) and collects:
 
-- `card_number`
 - `cvv`
 - `expiry_month`
 - `expiry_year`
@@ -128,7 +129,7 @@ For a payment, the form collects:
 The UI sends this payload to:
 
 ```http
-POST /cards/pay
+POST /cards/{card_id}/pay
 ```
 
 This represents a payment authorization flow where the app validates the card details and merchant information before the backend applies the debit.

@@ -111,6 +111,17 @@ class BalanceSummary(BaseModel):
     cards: Decimal
 
 
+class CustomerCard(BaseModel):
+    id: int
+    last_four: str
+    is_active: str
+
+
+class CustomerProfile(BaseModel):
+    ibans: list[str]
+    cards: list[CustomerCard]
+
+
 class AccountResponse(BaseModel):
     id: int
     iban: str
@@ -149,13 +160,16 @@ class CardRechargeRequest(BaseModel):
     amount: Decimal = Field(gt=0, decimal_places=2)
 
 
-class CardPaymentRequest(BaseModel):
-    card_number: str
+class CardPaymentDetails(BaseModel):
     cvv: str
     expiry_month: int
     expiry_year: int
     merchant_name: str
     amount: Decimal = Field(gt=0, decimal_places=2)
+
+
+class CardPaymentRequest(CardPaymentDetails):
+    card_number: str
 
 
 # --- Helper Generators ---
@@ -221,8 +235,7 @@ def list_users(db: Session = Depends(get_db)):
     ]
 
 
-@app.get("/balances/me", response_model=BalanceSummary)
-def get_my_balances(claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+def get_current_customer(claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
     email = claims.get("email")
     if claims.get("email_verified") is not True or not isinstance(email, str) or not email.strip():
         raise HTTPException(status_code=403, detail="A verified Keycloak email is required to view balances")
@@ -233,7 +246,22 @@ def get_my_balances(claims: dict = Depends(require_auth), db: Session = Depends(
     if len(users) > 1:
         raise HTTPException(status_code=409, detail="Multiple banking customers match your verified email")
 
-    user = users[0]
+    return users[0]
+
+
+@app.get("/users/me", response_model=CustomerProfile)
+def get_my_profile(user: User = Depends(get_current_customer)):
+    return CustomerProfile(
+        ibans=[account.iban for account in sorted(user.accounts, key=lambda account: account.id)],
+        cards=[
+            CustomerCard(id=card.id, last_four=card.card_number[-4:], is_active=card.is_active)
+            for card in sorted(user.cards, key=lambda card: card.id)
+        ],
+    )
+
+
+@app.get("/balances/me", response_model=BalanceSummary)
+def get_my_balances(user: User = Depends(get_current_customer)):
     return BalanceSummary(
         cash=sum((account.balance for account in user.accounts), Decimal("0.00")),
         cards=sum((card.balance for card in user.cards), Decimal("0.00")),
@@ -382,6 +410,21 @@ def make_card_payment(payment: CardPaymentRequest, db: Session = Depends(get_db)
         "amount_paid": payment.amount,
         "remaining_card_balance": card.balance,
     }
+
+
+@app.post("/cards/{card_id}/pay", status_code=status.HTTP_200_OK)
+def make_own_card_payment(
+    card_id: int,
+    payment: CardPaymentDetails,
+    user: User = Depends(get_current_customer),
+    db: Session = Depends(get_db),
+):
+    card = db.query(RechargeableCard).filter(
+        RechargeableCard.id == card_id, RechargeableCard.user_id == user.id,
+    ).first()
+    if not card:
+        raise HTTPException(status_code=404, detail="Card not found")
+    return make_card_payment(CardPaymentRequest(card_number=card.card_number, **payment.model_dump()), db)
 
 
 @app.get("/transactions/audit")
