@@ -1,54 +1,89 @@
 # Simple Banking Application
 
-This project contains a FastAPI banking API and an Angular frontend. The frontend calls the API at `http://127.0.0.1:8000`.
+This demonstration uses a FastAPI banking API, an Angular frontend, and Keycloak
+for authentication. **All authenticated users share all banking data and can
+perform all operations**, including viewing audit logs. There is no
+customer-level authorization. This is not a production banking system.
 
 ## Requirements
 
 - Python 3.10 or later
-- Node.js and npm (for the frontend)
+- Node.js and npm
+- Docker with Compose, for the local Keycloak instance
 
-## Run the application
+## Run locally
 
-Start the backend and frontend in separate terminals.
+### 1. Start Keycloak
 
-### 1. Start the backend
+From the repository root, set admin credentials in your terminal and start
+Keycloak:
 
-From the `backend` directory, create and activate a virtual environment, then install the API dependencies:
+```powershell
+$env:KEYCLOAK_ADMIN_USER = "admin"
+$env:KEYCLOAK_ADMIN_PASSWORD = "<choose-a-local-password>"
+docker compose up -d
+```
+
+Wait for Keycloak at `http://localhost:8080`, then open
+`http://localhost:4200` after starting the frontend. The login page offers
+registration. The realm is imported only when first created; its data persists
+in the `keycloak-data` volume. Changes to the realm JSON do not automatically
+update an already-imported realm.
+
+The local realm enables public registration and uses Keycloak development mode.
+It is for local use only. Never expose this configuration publicly.
+
+### 2. Start the backend
+
+From `backend`, create a virtual environment and install dependencies:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install fastapi sqlalchemy uvicorn
-```
-
-If PowerShell prevents activation, use the virtual environment's interpreter directly for the install and launch commands:
-
-```powershell
-.\.venv\Scripts\python.exe -m pip install fastapi sqlalchemy uvicorn
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m uvicorn main:app --reload
 ```
 
-Otherwise, with the environment activated, launch the API:
+The API is at `http://127.0.0.1:8000`; documentation is at
+`http://127.0.0.1:8000/docs`. All banking endpoints require a Keycloak bearer
+access token with audience `banking-api`. The API validates the signature,
+issuer, audience, expiry and token type against Keycloak's public keys.
+The SQLite database remains at `backend/bank.db`; existing users are unchanged
+and are not linked to Keycloak identities.
 
-```powershell
-python -m uvicorn main:app --reload
-```
+To use a different Keycloak realm, set `KEYCLOAK_ISSUER` to its exact issuer URL
+and `KEYCLOAK_AUDIENCE` to its API audience before starting the API. Configure
+the frontend's URL, realm, client ID and API URL in
+`frontend/src/app/core/auth.ts` and configure the Keycloak client with the
+appropriate redirect URIs, web origins, and access-token audience mapper.
+Use HTTPS outside localhost.
 
-The API is available at `http://127.0.0.1:8000`. Interactive API documentation is at `http://127.0.0.1:8000/docs`.
+### 3. Start the frontend
 
-The SQLite database is stored in `backend/bank.db`. If it does not exist, the application creates it on startup.
-
-### 2. Start the frontend
-
-In a second terminal, change to `frontend/SomeBankingFrontend` and install the dependencies:
+In another terminal, from `frontend`:
 
 ```powershell
 npm ci
 npm start
 ```
 
-Open `http://localhost:4200` in your browser. The backend allows requests from this local frontend origin.
+Open `http://localhost:4200`. Login uses the authorization-code flow with PKCE;
+tokens are held in memory and refreshed before API requests. Sign out using
+the portal button. The API validates access tokens locally; a token already
+issued before logout remains usable until it expires.
 
-## Notes
+## Tests
 
-This application is a demonstration backend, not a production banking system. It uses a local SQLite database and includes a starter balance when creating a user.
+For backend authentication tests, install `httpx` in the backend virtual
+environment and run:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install httpx
+.\.venv\Scripts\python.exe -m unittest test_auth
+```
+
+Run these commands from `backend`. Build the frontend from `frontend` with
+`npm run build`. To run the focused frontend authentication tests:
+
+```powershell
+npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/core/auth.interceptor.spec.ts
+```
