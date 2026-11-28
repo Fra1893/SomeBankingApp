@@ -15,15 +15,19 @@ The app is intentionally lightweight and acts as a control panel for the backend
 
 ## How the app is structured
 
-The frontend is a single standalone Angular component (`AppComponent`) that holds all the forms and frontend state in memory.
+The frontend uses a shared sidebar and two routes: `/dashboard` for balances,
+transfers, card recharge, payments and audit activity; and `/admin` for listing
+customers, creating customers and issuing cards. Both routes are available to
+all signed-in users.
 
 ### Main files
 
-- `src/app/app.ts` — contains the core logic and form handling
-- `src/app/app.html` — UI layout and all banking forms
+- `src/app/app.ts` and `app.html` — navigation and shared layout
+- `src/app/dashboard.ts` and `dashboard.html` — balances and banking operations
+- `src/app/admin.ts` and `admin.html` — customer and card management
 - `src/app/core/services/bank.services.ts` — HTTP client service that calls the backend
 - `src/app/core/models/bank.models.ts` — TypeScript interfaces for request/response data
-- `src/app/app.scss` — styling for the portal
+- `src/styles.scss` — styling for the portal
 
 ## Core logic flow
 
@@ -131,13 +135,14 @@ This represents a payment authorization flow where the app validates the card de
 
 ### 6. Audit logs and transaction history
 
-On initialization, `ngOnInit()` calls `loadLogs()`:
+On initialization, the dashboard loads:
 
 ```http
 GET /transactions/audit
 ```
 
-The app stores the returned entries in `logs`, an array of `TransactionLog` objects, and renders them on the right side of the screen.
+The dashboard stores the returned entries in `logs`, an array of
+`TransactionLog` objects, and renders them below the transaction forms.
 
 Each log includes:
 
@@ -152,7 +157,7 @@ The audit panel acts like a live ledger and provides a quick view of all operati
 
 ## Frontend state and validation
 
-The Angular component defines multiple reactive forms using `FormBuilder`:
+The page components define reactive forms using `FormBuilder`:
 
 - `userForm`
 - `transferForm`
@@ -171,7 +176,7 @@ If a form is invalid, the submit button stays disabled. This prevents invalid re
 
 ## Feedback mechanism
 
-The app has a shared `feedbackMessage` field used for short success/error notifications. When an action succeeds or fails, the UI sets this message and clears it automatically after 5 seconds using `setTimeout()`.
+Each page displays a feedback message when an action succeeds or fails.
 
 This creates a simple, user-friendly response experience without a dedicated state-management library.
 
@@ -189,10 +194,10 @@ This creates a simple, user-friendly response experience without a dedicated sta
 All endpoints are pointed to the backend base URL:
 
 ```ts
-private apiUrl = 'http://127.0.0.1:8000';
+private apiUrl = apiUrl;
 ```
 
-This keeps the frontend clean and makes the backend integration easy to replace or extend.
+The API URL is configured in `src/app/core/auth.ts`.
 
 ## Data model overview
 

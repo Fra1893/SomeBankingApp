@@ -78,6 +78,22 @@ class DashboardTests(unittest.TestCase):
         response = self.client.post("/users/", json={"full_name": "Duplicate", "email": "ALICE@example.com"})
         self.assertEqual(response.status_code, 400)
 
+    def test_balances_update_after_operations(self):
+        response = self.client.post("/transfers/iban", json={
+            "sender_iban": "ALICE1", "receiver_iban": "BOB", "amount": "10.00",
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        response = self.client.post("/cards/recharge", json={
+            "source_iban": "ALICE1", "card_number": "4000000000000001", "amount": "20.00",
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        response = self.client.post("/cards/pay", json={
+            "card_number": "4000000000000001", "cvv": "123", "expiry_month": 12,
+            "expiry_year": 2030, "merchant_name": "Shop", "amount": "5.00",
+        })
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(self.client.get("/balances/me").json(), {"cash": "100.75", "cards": "65.75"})
+
 
 if __name__ == "__main__":
     unittest.main()

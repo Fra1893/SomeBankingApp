@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { routes } from './app.routes';
 import { BankService } from './core/services/bank.services';
 import { DashboardComponent } from './dashboard';
@@ -13,6 +14,7 @@ describe('Banking routes', () => {
   beforeEach(() => {
     bank = jasmine.createSpyObj('BankService', [
       'getMyBalances', 'getLogs', 'getUsers', 'createUser', 'issueCard', 'transferIban',
+      'rechargeCard', 'payWithCard',
     ]);
     bank.getMyBalances.and.returnValue(of({ cash: '150.00', cards: '50.00' }));
     bank.getLogs.and.returnValue(of([]));
@@ -43,12 +45,22 @@ describe('Banking routes', () => {
   });
 
   it('shows an explicit message when balances cannot be loaded', async () => {
-    bank.getMyBalances.and.returnValue(throwError(() => new Error('offline')));
+    bank.getMyBalances.and.returnValue(throwError(() => new HttpErrorResponse({
+      status: 403, error: { detail: 'A verified Keycloak email is required to view balances' },
+    })));
     const harness = await RouterTestingHarness.create();
     const dashboard = await harness.navigateByUrl('/dashboard', DashboardComponent);
     harness.detectChanges();
     expect(dashboard.balances).toBeNull();
-    expect(harness.routeNativeElement?.textContent).toContain('Request failed');
+    expect(harness.routeNativeElement?.textContent).toContain('A verified Keycloak email is required');
+  });
+
+  it('renders an empty chart for zero balances', async () => {
+    bank.getMyBalances.and.returnValue(of({ cash: '0.00', cards: '0.00' }));
+    const harness = await RouterTestingHarness.create();
+    const dashboard = await harness.navigateByUrl('/dashboard', DashboardComponent);
+    expect(dashboard.cashPercentage).toBe(0);
+    expect(harness.routeNativeElement?.querySelector('.empty-chart')).not.toBeNull();
   });
 
   it('shows customers and issues cards on the admin route', async () => {
@@ -63,5 +75,16 @@ describe('Banking routes', () => {
     admin.issueCard();
     expect(bank.issueCard).toHaveBeenCalledWith({ user_id: 1 });
     expect(admin.feedback).toContain('Card issued');
+  });
+
+  it('refreshes the customer list after creating a customer', async () => {
+    bank.createUser.and.returnValue(of({ user_id: 2, name: 'Bob', iban: 'BOB' }));
+    const harness = await RouterTestingHarness.create();
+    const admin = await harness.navigateByUrl('/admin', AdminComponent);
+    admin.userForm.setValue({ full_name: 'Bob', email: 'bob@example.com' });
+    admin.createUser();
+    expect(bank.createUser).toHaveBeenCalledWith({ full_name: 'Bob', email: 'bob@example.com' });
+    expect(bank.getUsers).toHaveBeenCalledTimes(2);
+    expect(admin.feedback).toContain('BOB');
   });
 });

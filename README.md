@@ -54,8 +54,7 @@ The API is at `http://127.0.0.1:8000`; documentation is at
 `http://127.0.0.1:8000/docs`. All banking endpoints require a Keycloak bearer
 access token with audience `banking-api`. The API validates the signature,
 issuer, audience, expiry and token type against Keycloak's public keys.
-The SQLite database remains at `backend/bank.db`; existing users are unchanged
-and are not linked to Keycloak identities.
+The SQLite database remains at `backend/bank.db`.
 
 To use a different Keycloak realm, set `KEYCLOAK_ISSUER` to its exact issuer URL
 and `KEYCLOAK_AUDIENCE` to its API audience before starting the API. Configure
@@ -77,6 +76,24 @@ Open `http://localhost:4200`. Login uses the authorization-code flow with PKCE;
 tokens are held in memory and refreshed before API requests. Sign out using
 the portal button. The API validates access tokens locally; a token already
 issued before logout remains usable until it expires.
+
+The sidebar links to the dashboard and administration pages; both are available
+to every signed-in user. Administration lists banking customers, creates them,
+and issues cards. The dashboard displays account and card totals for the
+customer whose email matches the signed-in user's **verified** Keycloak email.
+Create that banking customer through Administration if it does not exist.
+
+The local realm does not configure an email server, so a Keycloak administrator
+must mark the user's email as verified in the Keycloak admin console (Users >
+select user > Email verified) for the demo. Sign out and back in to obtain a
+token with the updated claim. Missing, unverified, unmatched, or ambiguous
+emails are reported instead of showing another customer's balance. Matching
+emails is case-insensitive; resolve any pre-existing duplicate customer emails
+before using the chart.
+
+The chart is personalized, but it is **not access control**: as with the rest
+of this demo, all authenticated users can list and operate on shared banking
+data, and the dashboard's audit log shows shared transactions.
 
 ## Tests
 
