@@ -15,12 +15,17 @@ customer-level authorization. This is not a production banking system.
 
 ### 1. Start Keycloak
 
-From the repository root, set admin credentials in your terminal and start
-Keycloak:
+From the repository root, create a local `.env` file and set a password:
 
 ```powershell
-$env:KEYCLOAK_ADMIN_USER = "admin"
-$env:KEYCLOAK_ADMIN_PASSWORD = "<choose-a-local-password>"
+Copy-Item .env.example .env
+notepad .env
+```
+
+The `.env` file is ignored by Git. Docker Compose reads it automatically;
+variables already set in the terminal take precedence. Start Keycloak with:
+
+```powershell
 docker compose up -d
 ```
 
@@ -29,6 +34,8 @@ Wait for Keycloak at `http://localhost:8080`, then open
 registration. The realm is imported only when first created; its data persists
 in the `keycloak-data` volume. Changes to the realm JSON do not automatically
 update an already-imported realm.
+Admin credentials are used when Keycloak first initializes; changing `.env`
+later does not change an existing admin account's password.
 
 The local realm enables public registration and uses Keycloak development mode.
 It is for local use only. Never expose this configuration publicly.
@@ -73,15 +80,15 @@ issued before logout remains usable until it expires.
 
 ## Tests
 
-For backend authentication tests, install `httpx` in the backend virtual
-environment and run:
+To run all backend tests, install `httpx` in the backend virtual environment
+and run from `backend`:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install httpx
-.\.venv\Scripts\python.exe -m unittest test_auth
+.\.venv\Scripts\python.exe -m unittest discover -v
 ```
 
-Run these commands from `backend`. Build the frontend from `frontend` with
+Build the frontend from `frontend` with
 `npm run build`. To run the focused frontend authentication tests:
 
 ```powershell
