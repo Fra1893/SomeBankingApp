@@ -45,6 +45,8 @@ class AuthenticationTests(unittest.TestCase):
     def test_all_banking_endpoints_require_authentication(self):
         for method, path in [
             ("POST", "/users/"),
+            ("GET", "/users/"),
+            ("GET", "/balances/me"),
             ("GET", "/accounts/example"),
             ("POST", "/transfers/iban"),
             ("POST", "/cards/issue"),

@@ -7,8 +7,8 @@ from typing import List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import Column, DateTime, Enum as SAEnum, ForeignKey, Integer, Numeric, String, create_engine
-from sqlalchemy.orm import Session, declarative_base, relationship, sessionmaker
+from sqlalchemy import Column, DateTime, Enum as SAEnum, ForeignKey, Integer, Numeric, String, create_engine, func
+from sqlalchemy.orm import Session, declarative_base, relationship, selectinload, sessionmaker
 
 from fastapi.middleware.cors import CORSMiddleware
 from auth import require_auth
@@ -99,6 +99,18 @@ class UserCreate(BaseModel):
     email: str
 
 
+class UserSummary(BaseModel):
+    id: int
+    full_name: str
+    email: str
+    ibans: list[str]
+
+
+class BalanceSummary(BaseModel):
+    cash: Decimal
+    cards: Decimal
+
+
 class AccountResponse(BaseModel):
     id: int
     iban: str
@@ -179,7 +191,7 @@ app.add_middleware(
 
 @app.post("/users/", status_code=status.HTTP_201_CREATED)
 def create_user(payload: UserCreate, db: Session = Depends(get_db)):
-    existing = db.query(User).filter(User.email == payload.email).first()
+    existing = db.query(User).filter(func.lower(User.email) == payload.email.lower()).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -197,6 +209,35 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)):
     db.add(initial_account)
     db.commit()
     return {"user_id": user.id, "name": user.full_name, "iban": initial_account.iban}
+
+
+@app.get("/users/", response_model=list[UserSummary])
+def list_users(db: Session = Depends(get_db)):
+    users = db.query(User).options(selectinload(User.accounts)).order_by(User.id).all()
+    return [
+        UserSummary(id=user.id, full_name=user.full_name, email=user.email,
+                    ibans=[account.iban for account in user.accounts])
+        for user in users
+    ]
+
+
+@app.get("/balances/me", response_model=BalanceSummary)
+def get_my_balances(claims: dict = Depends(require_auth), db: Session = Depends(get_db)):
+    email = claims.get("email")
+    if claims.get("email_verified") is not True or not isinstance(email, str) or not email.strip():
+        raise HTTPException(status_code=403, detail="A verified Keycloak email is required to view balances")
+
+    users = db.query(User).filter(func.lower(User.email) == email.strip().lower()).limit(2).all()
+    if not users:
+        raise HTTPException(status_code=404, detail="No banking customer matches your verified email")
+    if len(users) > 1:
+        raise HTTPException(status_code=409, detail="Multiple banking customers match your verified email")
+
+    user = users[0]
+    return BalanceSummary(
+        cash=sum((account.balance for account in user.accounts), Decimal("0.00")),
+        cards=sum((card.balance for card in user.cards), Decimal("0.00")),
+    )
 
 
 @app.get("/accounts/{iban}", response_model=AccountResponse)

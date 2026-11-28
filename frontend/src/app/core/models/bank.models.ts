@@ -9,6 +9,18 @@ export interface UserResponse {
   iban: string;
 }
 
+export interface BankingUser {
+  id: number;
+  full_name: string;
+  email: string;
+  ibans: string[];
+}
+
+export interface BalanceSummary {
+  cash: string;
+  cards: string;
+}
+
 export interface IBANTransfer {
   sender_iban: string;
   receiver_iban: string;

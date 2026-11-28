@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { apiUrl } from '../auth';
 import { 
   UserCreate, UserResponse, IBANTransfer, CardCreate, 
-  CardResponse, CardRecharge, CardPayment, TransactionLog 
+  CardResponse, CardRecharge, CardPayment, TransactionLog, BankingUser, BalanceSummary
 } from '../models/bank.models';
 
 @Injectable({
@@ -17,6 +17,14 @@ export class BankService {
 
   createUser(user: UserCreate): Observable<UserResponse> {
     return this.http.post<UserResponse>(`${this.apiUrl}/users/`, user);
+  }
+
+  getUsers(): Observable<BankingUser[]> {
+    return this.http.get<BankingUser[]>(`${this.apiUrl}/users/`);
+  }
+
+  getMyBalances(): Observable<BalanceSummary> {
+    return this.http.get<BalanceSummary>(`${this.apiUrl}/balances/me`);
   }
 
   transferIban(transfer: IBANTransfer): Observable<any> {
