@@ -54,8 +54,7 @@ The API is at `http://127.0.0.1:8000`; documentation is at
 `http://127.0.0.1:8000/docs`. All banking endpoints require a Keycloak bearer
 access token with audience `banking-api`. The API validates the signature,
 issuer, audience, expiry and token type against Keycloak's public keys.
-The SQLite database remains at `backend/bank.db`; existing users are unchanged
-and are not linked to Keycloak identities.
+The SQLite database remains at `backend/bank.db`.
 
 To use a different Keycloak realm, set `KEYCLOAK_ISSUER` to its exact issuer URL
 and `KEYCLOAK_AUDIENCE` to its API audience before starting the API. Configure
@@ -93,6 +92,32 @@ fastapi run main.py --host 0.0.0.0 --port 8000
 ```
 
 Install `fastapi[standard]` in the image to provide the FastAPI CLI, along with the backend's other dependencies. Unlike `fastapi dev`, `fastapi run` does not enable development auto-reload. Binding to `0.0.0.0` makes the API reachable outside the container; publish the port with `docker run -p 127.0.0.1:8000:8000 <image-name>` to access it at `http://localhost:8000`.
+
+## Improved UI 
+
+The sidebar links to the dashboard and administration pages; both are available
+to every signed-in user. Administration lists banking customers, creates them,
+and issues cards. The dashboard displays account and card totals for the
+customer whose email matches the signed-in user's **verified** Keycloak email.
+Create that banking customer through Administration if it does not exist.
+
+The local realm does not configure an email server, so a Keycloak administrator
+must mark the user's email as verified in the Keycloak admin console (Users >
+select user > Email verified) for the demo. Sign out and back in to obtain a
+token with the updated claim. Missing, unverified, unmatched, or ambiguous
+emails are reported instead of showing another customer's balance. Matching
+emails is case-insensitive; resolve any pre-existing duplicate customer emails
+before using the chart.
+
+On the dashboard, the transfer's source IBAN is filled automatically when the
+customer has one account; customers with multiple accounts select one from the
+list. Card payments use a dropdown of the customer's cards (shown by their last
+four digits); blocked cards cannot be selected. Both features require the same
+verified-email match as the balance chart.
+
+The chart is personalized, but it is **not access control**: as with the rest
+of this demo, all authenticated users can list and operate on shared banking
+data, and the dashboard's audit log shows shared transactions.
 
 ## Tests
 
