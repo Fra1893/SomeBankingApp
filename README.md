@@ -49,6 +49,22 @@ npm start
 
 Open `http://localhost:4200` in your browser. The backend allows requests from this local frontend origin.
 
+## Backend deployment via Docker
+
+For local development, the FastAPI CLI command from the `backend` directory is:
+
+```powershell
+fastapi dev main.py --host 127.0.0.1 --port 8000
+```
+
+For deployment via Docker, use this command inside the container instead, with its working directory set to the directory containing `main.py`:
+
+```text
+fastapi run main.py --host 0.0.0.0 --port 8000
+```
+
+Install `fastapi[standard]` in the image to provide the FastAPI CLI, along with the backend's other dependencies. Unlike `fastapi dev`, `fastapi run` does not enable development auto-reload. Binding to `0.0.0.0` makes the API reachable outside the container; publish the port with `docker run -p 127.0.0.1:8000:8000 <image-name>` to access it at `http://localhost:8000`.
+
 ## Notes
 
 This application is a demonstration backend, not a production banking system. It uses a local SQLite database and includes a starter balance when creating a user.
