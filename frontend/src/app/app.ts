@@ -3,6 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { BankService } from './core/services/bank.services';
 import { TransactionLog } from './core/models/bank.models';
+import { keycloak } from './core/auth';
+import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-root',
@@ -60,11 +62,24 @@ export class AppComponent implements OnInit {
     this.loadLogs();
   }
 
+  logout() {
+    return keycloak.logout({ redirectUri: window.location.origin });
+  }
+
   loadLogs() {
     this.bankService.getLogs().subscribe(
       (data: TransactionLog[]) => this.logs = data,
-      (err: any) => console.error('Failed to load logs', err)
+      (err: unknown) => this.showError(err)
     );
+  }
+
+  showError(error: unknown) {
+    if (error instanceof HttpErrorResponse && typeof error.error?.detail === 'string') {
+      this.showMessage(`Error: ${error.error.detail}`);
+    } else {
+      console.error('Banking request failed', error);
+      this.showMessage('Request failed. Check your connection and sign in again if needed.');
+    }
   }
 
   showMessage(msg: string) {
@@ -79,7 +94,7 @@ export class AppComponent implements OnInit {
           this.showMessage(`User Created! IBAN: ${res.iban}`);
           this.userForm.reset();
         },
-        error: (err: { error: { detail: any; }; }) => this.showMessage(`Error: ${err.error.detail}`)
+        error: (err: unknown) => this.showError(err)
       });
     }
   }
@@ -92,7 +107,7 @@ export class AppComponent implements OnInit {
           this.transferForm.reset();
           this.loadLogs();
         },
-        error: (err: { error: { detail: any; }; }) => this.showMessage(`Error: ${err.error.detail}`)
+        error: (err: unknown) => this.showError(err)
       });
     }
   }
@@ -104,7 +119,7 @@ export class AppComponent implements OnInit {
           this.showMessage(`Card Issued! Number: ${res.card_number}`);
           this.cardForm.reset();
         },
-        error: (err: { error: { detail: any; }; }) => this.showMessage(`Error: ${err.error.detail}`)
+        error: (err: unknown) => this.showError(err)
       });
     }
   }
@@ -117,7 +132,7 @@ export class AppComponent implements OnInit {
           this.rechargeForm.reset();
           this.loadLogs();
         },
-        error: (err: { error: { detail: any; }; }) => this.showMessage(`Error: ${err.error.detail}`)
+        error: (err: unknown) => this.showError(err)
       });
     }
   }
@@ -130,7 +145,7 @@ export class AppComponent implements OnInit {
           this.paymentForm.reset();
           this.loadLogs();
         },
-        error: (err: { error: { detail: any; }; }) => this.showMessage(`Error: ${err.error.detail}`)
+        error: (err: unknown) => this.showError(err)
       });
     }
   }

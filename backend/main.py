@@ -11,6 +11,7 @@ from sqlalchemy import Column, DateTime, Enum as SAEnum, ForeignKey, Integer, Nu
 from sqlalchemy.orm import Session, declarative_base, relationship, sessionmaker
 
 from fastapi.middleware.cors import CORSMiddleware
+from auth import require_auth
 
 
 
@@ -159,7 +160,11 @@ def generate_card_number() -> str:
 
 # --- FastAPI Application ---
 
-app = FastAPI(title="Simple Banking Backend API", version="1.0.0")
+app = FastAPI(
+    title="Simple Banking Backend API",
+    version="1.0.0",
+    dependencies=[Depends(require_auth)],
+)
 
 # Add this right after app = FastAPI(...) in your Python code:
 app.add_middleware(

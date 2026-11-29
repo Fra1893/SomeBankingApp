@@ -213,6 +213,24 @@ This banking portal is a frontend simulator that lets a user create accounts, mo
 
 ## Running the app
 
+### Start the backend
+
+From the `frontend` directory in PowerShell, start the FastAPI backend in a
+separate terminal:
+
+```powershell
+cd ..\backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn main:app --reload
+```
+
+The API is available at `http://127.0.0.1:8000`, with interactive documentation
+at `http://127.0.0.1:8000/docs`. Start Keycloak as described in the
+[project README](../README.md#1-start-keycloak) to authenticate API requests.
+
+### Start the frontend
+
 From the frontend project root, start the Angular development server:
 
 ```bash
