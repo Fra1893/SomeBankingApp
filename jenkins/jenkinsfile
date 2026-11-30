@@ -4,17 +4,17 @@ pipeline {
     stages {
         stage('Clone') {
             steps {
-                sh 'git clone https://github.com/Fra1893/SomeBankingApp.git .'
+                sh 'rm -rf repo && git clone https://github.com/Fra1893/SomeBankingApp.git repo'
             }
         }
         stage('Build Backend') {
             steps {
-                sh 'docker build -t banking-backend:jenkins ./backend'
+                sh 'docker build -t banking-backend:jenkins ./repo/backend'
             }
         }
         stage('Build Frontend') {
             steps {
-                sh 'docker build -t banking-frontend:jenkins ./frontend'
+                sh 'docker build -t banking-frontend:jenkins ./repo/frontend'
             }
         }
     }
