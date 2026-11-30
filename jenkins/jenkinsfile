@@ -1,0 +1,21 @@
+pipeline {
+    agent any
+
+    stages {
+        stage('Clone') {
+            steps {
+                sh 'rm -rf repo && git clone https://github.com/Fra1893/SomeBankingApp.git repo'
+            }
+        }
+        stage('Build Backend') {
+            steps {
+                sh 'docker build -t banking-backend:jenkins ./repo/backend'
+            }
+        }
+        stage('Build Frontend') {
+            steps {
+                sh 'docker build -t banking-frontend:jenkins ./repo/frontend'
+            }
+        }
+    }
+}
